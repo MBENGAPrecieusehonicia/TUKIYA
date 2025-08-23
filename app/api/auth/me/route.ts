@@ -18,7 +18,7 @@ export async function GET() {
       id: user.id,
       username: user.username,
       email: user.email,
-      fullName: user.fullName,
+      fullName: user.name,
       role: user.role,
       status: user.status,
       lastLogin: user.lastLogin,

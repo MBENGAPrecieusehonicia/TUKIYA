@@ -1,63 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DarkModeToggle } from "./dark-mode-toggle"
+import { useAuth } from "@/context/AuthContext"
 import { GraduationCap, Shield, Users, BarChart3, LogOut, LogIn, Settings, Menu, X } from "lucide-react"
 
-type CurrentUser = {
-  name: string
-  role: "admin" | "director" | "teacher" | "student"
-  class?: string
-  school?: string
-}
-
-function safeJsonParse(jsonString: string | null): any {
-  if (!jsonString || jsonString.trim() === "") {
-    return null
-  }
-
-  try {
-    const trimmed = jsonString.trim()
-    if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && !trimmed.startsWith('"')) {
-      console.warn("[v0] Invalid JSON format in site-header:", trimmed.substring(0, 50))
-      return null
-    }
-
-    return JSON.parse(jsonString)
-  } catch (error) {
-    console.error("[v0] JSON.parse error in site-header:", error)
-    localStorage.removeItem("currentUser")
-    return null
-  }
-}
-
 export function SiteHeader() {
-  const [user, setUser] = useState<CurrentUser | null>(null)
+  const { user, signOut } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("currentUser")
-      if (raw) {
-        const parsedUser = safeJsonParse(raw)
-        setUser(parsedUser)
-      }
-    } catch {
-      setUser(null)
-    }
-  }, [])
-
-  const logout = () => {
-    document.cookie = "session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT"
-
-    localStorage.removeItem("currentUser")
-    localStorage.removeItem("currentTeacher")
-    localStorage.removeItem("currentDirector")
-    localStorage.removeItem("currentAdmin")
-    window.location.href = "/"
-  }
 
   const navigationLinks = [
     {
@@ -129,13 +81,13 @@ export function SiteHeader() {
           {user ? (
             <>
               <div className="hidden md:block text-right">
-                <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{user.username}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{user.role}</p>
               </div>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={logout}
+                onClick={signOut}
                 className="hover:bg-red-50 hover:border-red-200 hover:text-red-700 bg-transparent"
               >
                 <LogOut className="mr-2 h-4 w-4" />
@@ -143,7 +95,7 @@ export function SiteHeader() {
               </Button>
             </>
           ) : (
-            <Link href="/">
+            <Link href="/auth">
               <Button
                 variant="outline"
                 size="sm"

@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { AuthService } from "@/lib/auth"
+import { AuthService } from "@/hooks/useAuth";
 
 interface AuthGuardProps {
   children: React.ReactNode

@@ -254,29 +254,4 @@ export async function fetchJson<T = any>(url: string, options: FetchJsonOptions 
   }
 }
 
-export async function fetchSupabase<T = any>(
-  endpoint: string,
-  options: FetchJsonOptions = {},
-): Promise<FetchJsonResponse<T>> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  if (!supabaseUrl || !supabaseKey) {
-    return {
-      data: null,
-      error: "Supabase configuration missing",
-      status: 0,
-      statusText: "Configuration Error",
-    }
-  }
-
-  const url = `${supabaseUrl}${endpoint}`
-  const headers = {
-    "Content-Type": "application/json",
-    apikey: supabaseKey,
-    Authorization: `Bearer ${supabaseKey}`,
-    ...options.headers,
-  }
-
-  return fetchJson<T>(url, { ...options, headers })
-}

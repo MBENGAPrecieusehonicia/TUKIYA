@@ -1,17 +1,34 @@
-import { NextResponse } from "next/server"
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
 
-export async function GET() {
+export async function POST(request: Request) {
   try {
-    return NextResponse.json({ message: "API non disponible - utiliser localStorage" })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
+    const body = await request.json();
+    const { name } = body;
+
+    if (!name) {
+      return NextResponse.json({ error: 'Class name is required' }, { status: 400 });
+    }
+
+    const newClass = await prisma.classe.create({
+      data: {
+        name,
+      },
+    });
+
+    return NextResponse.json(newClass, { status: 201 });
+  } catch (error) {
+    console.error('Error creating class:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
-export async function POST(req: Request) {
+export async function GET() {
   try {
-    return NextResponse.json({ message: "API non disponible - utiliser localStorage" })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
+    const classes = await prisma.classe.findMany();
+    return NextResponse.json(classes, { status: 200 });
+  } catch (error) {
+    console.error('Error fetching classes:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

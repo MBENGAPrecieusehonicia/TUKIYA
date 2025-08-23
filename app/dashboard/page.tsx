@@ -1,16 +1,42 @@
 "use client"
 
 import { useAuth } from "@/context/AuthContext"
-import { LogoutButton } from "@/components/logout-button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useEffect, useState } from "react";
+import fetchJson from "@/lib/fetchJson";
+
+type Summary = {
+  totalUsers: number;
+  totalStudents: number;
+  totalClasses: number;
+  totalTeachers: number;
+};
 
 export default function Dashboard() {
   const { user, loading } = useAuth()
+  const [summary, setSummary] = useState<Summary | null>(null);
+
+  useEffect(() => {
+    const getSummary = async () => {
+      try {
+        const summaryData = await fetchJson<Summary>('/api/dashboard/summary');
+        if (summaryData) {
+          setSummary(summaryData);
+        }
+      } catch (error) {
+        console.error("Failed to fetch summary:", error);
+      }
+    };
+
+    if (user) {
+      getSummary();
+    }
+  }, [user]);
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-green-600"></div>
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-gray-900"></div>
       </div>
     )
   }
@@ -21,7 +47,7 @@ export default function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Accès non autorisé</CardTitle>
-            <CardDescription>Veuillez vous connecter pour accéder au dashboard.</CardDescription>
+            <p>Veuillez vous connecter pour accéder au dashboard.</p>
           </CardHeader>
         </Card>
       </div>
@@ -30,35 +56,45 @@ export default function Dashboard() {
 
   return (
     <div className="container mx-auto py-8">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-green-800">Dashboard Tukiya</h1>
-          <p className="text-yellow-700">École Publique Akournam 2 A - Année académique 2025-2026</p>
+      <h1 className="text-3xl font-bold mb-8">Tableau de bord</h1>
+      {summary ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Utilisateurs</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">{summary.totalUsers}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Étudiants</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">{summary.totalStudents}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Classes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">{summary.totalClasses}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Enseignants</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">{summary.totalTeachers}</p>
+            </CardContent>
+          </Card>
         </div>
-        <LogoutButton />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Bienvenue, {user.email}</CardTitle>
-          <CardDescription>Votre session est active et sécurisée.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="p-4 bg-green-50 rounded-lg border border-green-200">
-              <h3 className="font-semibold text-green-800">✅ Authentification réussie</h3>
-              <p className="text-green-700 text-sm">Votre compte est connecté via Supabase sans erreurs JSON.parse.</p>
-            </div>
-
-            <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <h3 className="font-semibold text-blue-800">🎯 Système prêt</h3>
-              <p className="text-blue-700 text-sm">
-                L'application est maintenant prête pour l'intégration des rôles et fonctionnalités avancées.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      ) : (
+        <p>Chargement des données du tableau de bord...</p>
+      )}
     </div>
   )
 }

@@ -1,55 +1,75 @@
-import { NextResponse } from "next/server"
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
 
-export async function GET(req: Request) {
+export async function POST(request: Request) {
   try {
-    // Exemple : données d'étudiants gabonais
-    const students = [
-      { id: 1, name: "Mavoungou Jean-Baptiste", classe: "CP1" },
-      { id: 2, name: "Ndong Clarisse", classe: "CP2" },
-      { id: 3, name: "Obame Michel", classe: "CE1" },
-      { id: 4, name: "Mintsa Marie-Claire", classe: "CE2" },
-      { id: 5, name: "Nzigou Paul", classe: "CM1" },
-      { id: 6, name: "Eyeghe Sylvie", classe: "CM2" },
-    ]
+    const body = await request.json();
+    const { userId, classId } = body;
 
-    console.log("[v0] 📚 API /api/students - Retour de", students.length, "étudiants")
+    if (!userId || !classId) {
+      return NextResponse.json({ error: 'userId and classId are required' }, { status: 400 });
+    }
 
-    // ⚡ Toujours renvoyer du JSON avec le bon Content-Type
-    return NextResponse.json(students, {
-      headers: {
-        "Content-Type": "application/json",
+    // Vérifier si l'utilisateur existe et a le rôle APPRENANT
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || user.role !== 'APPRENANT') {
+      return NextResponse.json({ error: 'User not found or not an APPRENANT' }, { status: 400 });
+    }
+
+    // Vérifier si la classe existe
+    const classe = await prisma.classe.findUnique({
+      where: { id: classId },
+    });
+
+    if (!classe) {
+      return NextResponse.json({ error: 'Class not found' }, { status: 400 });
+    }
+
+    // Vérifier si un Student existe déjà pour cet userId (userId est unique dans Student)
+    const existingStudent = await prisma.student.findUnique({
+      where: { userId: userId },
+    });
+
+    if (existingStudent) {
+      return NextResponse.json({ error: 'Student already exists for this user' }, { status: 409 });
+    }
+
+    const newStudent = await prisma.student.create({
+      data: {
+        userId,
+        classId,
       },
-    })
-  } catch (e: any) {
-    console.error("[v0] ❌ Erreur API /api/students:", e)
-    return NextResponse.json(
-      { error: "Erreur lors du chargement des étudiants", details: e.message },
-      { status: 500, headers: { "Content-Type": "application/json" } },
-    )
+      include: {
+        user: {
+          select: { id: true, email: true, firstName: true, lastName: true, role: true },
+        },
+        class: true,
+      },
+    });
+
+    return NextResponse.json(newStudent, { status: 201 });
+  } catch (error) {
+    console.error('Error creating student:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
-export async function POST(req: Request) {
+export async function GET() {
   try {
-    const body = await req.json()
-    console.log("[v0] 📝 Création étudiant:", body)
-
-    // Simuler la création d'un nouvel étudiant
-    const newStudent = {
-      id: Date.now(),
-      name: body.name || "Nom manquant",
-      classe: body.classe || "Non assigné",
-    }
-
-    return NextResponse.json(
-      { message: "Étudiant créé avec succès", student: newStudent },
-      { headers: { "Content-Type": "application/json" } },
-    )
-  } catch (e: any) {
-    console.error("[v0] ❌ Erreur POST /api/students:", e)
-    return NextResponse.json(
-      { error: "Erreur lors de la création de l'étudiant", details: e.message },
-      { status: 500, headers: { "Content-Type": "application/json" } },
-    )
+    const students = await prisma.student.findMany({
+      include: {
+        user: {
+          select: { id: true, email: true, firstName: true, lastName: true, role: true },
+        },
+        class: true,
+      },
+    });
+    return NextResponse.json(students, { status: 200 });
+  } catch (error) {
+    console.error('Error fetching students:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

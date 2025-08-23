@@ -1,8 +1,10 @@
 "use server"
 
-import { createServerActionClient } from "@supabase/auth-helpers-nextjs"
+import { authenticateUser, createSession, recordLogin, clearSession } from "@/lib/auth"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import prisma from "@/lib/prisma"
+import bcrypt from "bcryptjs"
 
 function safeErrorMessage(error: any): string {
   try {
@@ -28,21 +30,18 @@ export async function signIn(prevState: any, formData: FormData) {
     return { error: "Email et mot de passe requis" }
   }
 
-  const cookieStore = cookies()
-  const supabase = createServerActionClient({ cookies: () => cookieStore })
-
   try {
     console.log("[v0] Tentative de connexion pour:", email.toString())
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.toString(),
-      password: password.toString(),
-    })
+    const user = await authenticateUser(email.toString(), password.toString())
 
-    if (error) {
-      console.log("[v0] Erreur d'authentification Supabase:", error.message)
-      return { error: error.message }
+    if (!user) {
+      console.log("[v0] Erreur d'authentification: Identifiants invalides")
+      return { error: "Identifiants invalides" }
     }
+
+    await createSession(user.id)
+    await recordLogin(user.id)
 
     console.log("[v0] Connexion réussie")
     return { success: true }
@@ -63,44 +62,46 @@ export async function signUp(prevState: any, formData: FormData) {
   const role = formData.get("role") || "enseignant"
   const phone = formData.get("phone")
 
-  if (!email || !password) {
-    return { error: "Email et mot de passe requis" }
+  if (!email || !password || !fullName || !phone) {
+    return { error: "Tous les champs sont requis" }
   }
-
-  const cookieStore = cookies()
-  const supabase = createServerActionClient({ cookies: () => cookieStore })
 
   try {
     console.log("[v0] Tentative d'inscription pour:", email.toString())
 
-    const { data, error } = await supabase.auth.signUp({
-      email: email.toString(),
-      password: password.toString(),
-      options: {
-        emailRedirectTo:
-          process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
-          `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/auth/callback`,
+    const hashedPassword = await bcrypt.hash(password.toString(), 10)
+
+    const newUser = await prisma.user.create({
+      data: {
+        email: email.toString(),
+        password: hashedPassword,
+        name: fullName.toString(),
+        role: role.toString(),
+        phone: phone.toString(),
+        username: email.toString(), // Using email as username for simplicity
+        dateCreated: new Date().toISOString(),
+        lastLogin: new Date().toISOString(),
+        status: "active",
+        permissions: [],
       },
     })
 
-    if (error) {
-      console.log("[v0] Erreur d'authentification Supabase:", error.message)
-      return { error: error.message }
-    }
+    await createSession(newUser.id)
+    await recordLogin(newUser.id)
 
     console.log("[v0] Inscription réussie")
-    return { success: "Vérifiez votre email pour confirmer votre compte." }
-  } catch (error) {
+    return { success: "Compte créé avec succès." }
+  } catch (error: any) {
     console.error("[v0] Erreur d'inscription:", error)
+    if (error.code === "P2002") {
+      return { error: "Cet email est déjà utilisé." }
+    }
     return { error: "Erreur lors de l'inscription" }
   }
 }
 
 export async function signOut() {
-  const cookieStore = cookies()
-  const supabase = createServerActionClient({ cookies: () => cookieStore })
-
-  await supabase.auth.signOut()
+  await clearSession()
   redirect("/")
 }
 

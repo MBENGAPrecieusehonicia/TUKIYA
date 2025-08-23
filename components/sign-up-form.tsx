@@ -1,25 +1,22 @@
 "use client"
 
-import { useActionState } from "react"
-import { useFormStatus } from "react-dom"
+import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Loader2 } from "lucide-react"
 import Link from "next/link"
-import { signUp } from "@/lib/actions"
-import { useState } from "react"
+import { useAuth } from "@/context/AuthContext"
 
-function SubmitButton() {
-  const { pending } = useFormStatus()
-
+function SubmitButton({ isSubmitting }: { isSubmitting: boolean }) {
   return (
     <Button
       type="submit"
-      disabled={pending}
+      disabled={isSubmitting}
       className="w-full bg-green-600 hover:bg-green-700 text-white py-6 text-lg font-medium rounded-lg h-[60px]"
     >
-      {pending ? (
+      {isSubmitting ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           Inscription...
@@ -32,8 +29,39 @@ function SubmitButton() {
 }
 
 export default function SignUpForm() {
-  const [state, formAction] = useActionState(signUp, null)
+  const { signUp } = useAuth()
+  const router = useRouter()
+  const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [role, setRole] = useState<string>("")
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+    setError(null)
+
+    const formData = new FormData(event.currentTarget)
+    const full_name = formData.get("full_name") as string
+    const email = formData.get("email") as string
+    const password = formData.get("password") as string
+    const phone = formData.get("phone") as string
+
+    if (!full_name || !email || !password || !role) {
+      setError("Veuillez remplir tous les champs obligatoires.")
+      setIsSubmitting(false)
+      return
+    }
+
+    const result = await signUp({ full_name, email, password, role, phone })
+
+    if (result.error) {
+      setError(result.error)
+      setIsSubmitting(false)
+    } else {
+      // En cas de succès, rediriger vers la page d'accueil
+      router.push("/")
+    }
+  }
 
   return (
     <div className="w-full max-w-md space-y-8">
@@ -44,19 +72,13 @@ export default function SignUpForm() {
         <p className="text-sm text-yellow-400 font-medium">UNION - TRAVAIL - JUSTICE</p>
       </div>
 
-      <form action={formAction} className="space-y-6">
-        {state?.error && (
-          <div className="bg-red-500/10 border border-red-500/50 text-red-300 px-4 py-3 rounded">{state.error}</div>
-        )}
-
-        {state?.success && (
-          <div className="bg-green-500/10 border border-green-500/50 text-green-300 px-4 py-3 rounded">
-            {state.success}
-          </div>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {error && (
+          <div className="bg-red-500/10 border border-red-500/50 text-red-300 px-4 py-3 rounded-md">{error}</div>
         )}
 
         <div className="space-y-4">
-          <div className="space-y-2">
+           <div className="space-y-2">
             <label htmlFor="full_name" className="block text-sm font-medium text-gray-300">
               Nom complet
             </label>
@@ -128,7 +150,7 @@ export default function SignUpForm() {
           </div>
         </div>
 
-        <SubmitButton />
+        <SubmitButton isSubmitting={isSubmitting} />
 
         <div className="text-center text-gray-300">
           Déjà un compte ?{" "}

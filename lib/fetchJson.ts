@@ -1,4 +1,4 @@
-export async function fetchJson<T = any>(url: string, options?: RequestInit): Promise<T | null> {
+export default async function fetchJson<T = any>(url: string, options?: RequestInit): Promise<T | null> {
   console.log(`[v0] 🚀 Requête vers: ${url}`)
 
   const res = await fetch(url, {
@@ -40,21 +40,4 @@ export async function fetchJson<T = any>(url: string, options?: RequestInit): Pr
   }
 }
 
-// Wrapper spécialisé pour les appels Supabase
-export async function fetchSupabase<T = any>(endpoint: string, options?: RequestInit): Promise<T | null> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error("Variables d'environnement Supabase manquantes")
-  }
-
-  return fetchJson<T>(`${supabaseUrl}/rest/v1/${endpoint}`, {
-    ...options,
-    headers: {
-      apikey: supabaseKey,
-      Authorization: `Bearer ${supabaseKey}`,
-      ...(options?.headers || {}),
-    },
-  })
-}

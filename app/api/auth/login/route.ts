@@ -1,31 +1,42 @@
-import { NextResponse } from "next/server"
-import { createSession, recordLogin, authenticateUser } from "@/lib/auth"
+import { NextResponse } from "next/server";
+import { createSession, recordLogin, authenticateUser } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
-    const { identifier, password } = (await req.json()) as { identifier: string; password: string }
+    const { identifier, password } = (await req.json()) as {
+      identifier: string;
+      password: string;
+    };
     if (!identifier || !password) {
-      return NextResponse.json({ error: "Missing credentials" }, { status: 400 })
+      return NextResponse.json({ error: "Missing credentials" }, { status: 400 });
     }
 
-    const user = authenticateUser(identifier, password)
+    const user = await authenticateUser(identifier, password);
 
     if (!user) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 })
+      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
-    await createSession({ sub: user.id, role: user.role, username: user.username })
-    await recordLogin(user.id)
+    // Create a session for the user
+    await createSession(user.id);
 
-    return NextResponse.json({
+    // Record the login
+    await recordLogin(user.id);
+
+    const responsePayload = {
       id: user.id,
-      username: user.username,
-      role: user.role,
+      username: user.firstName,
+      role: user.role.toString().toLowerCase(),
       email: user.email,
-      fullName: user.fullName,
-      status: user.status,
-    })
+      fullName: `${user.firstName} ${user.lastName}`,
+    };
+
+    return NextResponse.json(responsePayload);
   } catch (e: any) {
-    return NextResponse.json({ error: e.message ?? "Server error" }, { status: 500 })
+    console.error("Login API Error:", e);
+    return NextResponse.json(
+      { error: e.message ?? "An unexpected error occurred." },
+      { status: 500 }
+    );
   }
 }

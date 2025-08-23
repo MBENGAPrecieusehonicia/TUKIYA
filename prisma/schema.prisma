@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Modèle pour les utilisateurs
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Le mot de passe sera haché
+  firstName String
+  lastName  String
+  role      Role     @default(APPRENANT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student  Student?
+  teacher  Teacher?
+  uploadedDocuments Document[]
+}
+
+// Modèle pour les élèves
+model Student {
+  id      String @id @default(cuid())
+  user    User   @relation(fields: [userId], references: [id])
+  userId  String @unique
+  class   Classe @relation(fields: [classId], references: [id])
+  classId String
+
+  attendances Attendance[]
+  grades      Grade[]
+}
+
+// Modèle pour les enseignants
+model Teacher {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @unique
+
+  classes ClassTeacher[]
+  grades  Grade[]
+  scheduleEntries ScheduleEntry[]
+}
+
+// Modèle pour les classes
+model Classe {
+  id   String @id @default(cuid())
+  name String // e.g., "6ème A"
+
+  students Student[]
+  teachers ClassTeacher[]
+  scheduleEntries ScheduleEntry[]
+}
+
+// Table de liaison pour la relation plusieurs-à-plusieurs entre Enseignants et Classes
+model ClassTeacher {
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+  teacherId String
+  class     Classe  @relation(fields: [classId], references: [id])
+  classId   String
+
+  @@id([teacherId, classId])
+}
+
+// Modèle pour les présences
+model Attendance {
+  id        String           @id @default(cuid())
+  date      DateTime
+  status    AttendanceStatus
+  reason    String?          // Motif de l'absence
+  student   Student          @relation(fields: [studentId], references: [id])
+  studentId String
+  createdAt DateTime         @default(now())
+  alertSent Boolean          @default(false) // Nouveau champ pour suivre l'envoi d'alerte
+}
+
+// Modèle pour les notes/évaluations
+model Grade {
+  id          String   @id @default(cuid())
+  score       Float
+  subject     String   // e.g., "Mathématiques"
+  evaluation  String   // e.g., "Devoir 1", "Examen Trimestriel"
+  createdAt   DateTime @default(now())
+  student     Student  @relation(fields: [studentId], references: [id])
+  studentId   String
+  teacher     Teacher  @relation(fields: [teacherId], references: [id])
+  teacherId   String
+}
+
+// Modèle pour les annonces générales
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+}
+
+// Modèle pour les entrées d'emploi du temps
+model ScheduleEntry {
+  id        String   @id @default(cuid())
+  classId   String
+  classe    Classe   @relation(fields: [classId], references: [id])
+  teacherId String
+  teacher   Teacher  @relation(fields: [teacherId], references: [id])
+  subject   String   // e.g., "Mathématiques", "Histoire-Géographie"
+  dayOfWeek Int      // 0 for Sunday, 1 for Monday, ..., 6 for Saturday
+  startTime DateTime // Time component only, e.g., "08:00"
+  endTime   DateTime // Time component only, e.g., "09:00"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Modèle pour les documents (métadonnées)
+model Document {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  fileUrl     String   // URL où le fichier réel est stocké
+  fileType    String?  // e.g., "pdf", "docx", "jpg"
+  uploadedById String
+  uploadedBy  User     @relation(fields: [uploadedById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Modèle pour les événements
+model Event {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  type        EventType
+  startDate   DateTime
+  endDate     DateTime? // Optional, for events that span multiple days or have a specific end time
+  location    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Enum pour les rôles utilisateurs
+enum Role {
+  ADMIN
+  DIRECTRICE
+  ENSEIGNANT
+  APPRENANT
+}
+
+// Enum pour le statut de présence
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+// Enum pour le type d'événement
+enum EventType {
+  SCHOOL_EVENT
+  PARENT_TEACHER_MEETING
+  EXAM
+  FIELD_TRIP
+  OTHER
+}

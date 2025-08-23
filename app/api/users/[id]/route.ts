@@ -1,25 +1,39 @@
-import { NextResponse } from "next/server"
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getSession } from '@/lib/auth';
 
-export async function GET(_: Request, { params }: { params: { id: string } }) {
+export async function DELETE(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
   try {
-    return NextResponse.json({ message: "API non disponible - utiliser localStorage" })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
-  }
-}
+    const session = await getSession();
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  try {
-    return NextResponse.json({ message: "API non disponible - utiliser localStorage" })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
-  }
-}
+    if (!session || session.role !== 'admin') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
 
-export async function DELETE(_: Request, { params }: { params: { id: string } }) {
-  try {
-    return NextResponse.json({ message: "API non disponible - utiliser localStorage" })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
+    const id = params.id;
+
+    if (!id) {
+      return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+    }
+
+    // Prevent admin from deleting themselves
+    if (id === session.sub) {
+        return NextResponse.json({ error: 'You cannot delete your own account.' }, { status: 400 });
+    }
+
+    await prisma.user.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({ message: 'User deleted successfully' }, { status: 200 });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    if (error instanceof Error && 'code' in error && (error as any).code === 'P2025') {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

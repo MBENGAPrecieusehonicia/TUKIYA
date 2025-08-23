@@ -322,7 +322,7 @@ function DirectorDashboardContent() {
       ? recentEvaluations
       : recentEvaluations.filter((evaluation) => evaluation.class === selectedClass)
 
-  const getLevelBadge = (level) => {
+  const getLevelBadge = (level: string) => {
     const levelInfo = evaluationLevels.find((l) => l.value === level)
     return levelInfo ? (
       <Badge className={`${levelInfo.color} text-white`}>{level}</Badge>
@@ -345,7 +345,7 @@ function DirectorDashboardContent() {
   }
 
   // Ajout de la fonction pour obtenir les couleurs d'une classe
-  const getClassColors = (className) => {
+  const getClassColors = (className: string) => {
     return bulletinColors.find((c) => c.class === className) || bulletinColors[0]
   }
 
@@ -357,7 +357,7 @@ function DirectorDashboardContent() {
   }
 
   // Ajout de la fonction pour calculer l'âge
-  const calculateAge = (dateOfBirth) => {
+  const calculateAge = (dateOfBirth: string) => {
     const today = new Date()
     const birth = new Date(dateOfBirth.split("/").reverse().join("-"))
     let age = today.getFullYear() - birth.getFullYear()
@@ -641,13 +641,13 @@ function DirectorDashboardContent() {
                     ).toFixed(1)
 
                     const averageGrade =
-                      averageScore >= 3.5
+                      parseFloat(averageScore) >= 3.5
                         ? "Très Bien"
-                        : averageScore >= 2.5
+                        : parseFloat(averageScore) >= 2.5
                           ? "Bien"
-                          : averageScore >= 1.5
+                          : parseFloat(averageScore) >= 1.5
                             ? "Assez Bien"
-                            : averageScore >= 0.5
+                            : parseFloat(averageScore) >= 0.5
                               ? "Passable"
                               : "Insuffisant"
 

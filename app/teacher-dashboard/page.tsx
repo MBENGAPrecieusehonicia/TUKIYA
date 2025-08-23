@@ -962,13 +962,7 @@ function TeacherDashboardContent() {
                 <CardContent className="space-y-4">
                   <div className="p-3 bg-blue-50 rounded-lg">
                     <p className="text-sm font-medium text-blue-800 mb-2">Paliers d'évaluation :</p>
-                    <div className="flex flex-wrap gap-1">
-                      {evaluationLevels.map((level) => (
-                        <Badge key={level.value} className={`${level.color} text-white text-xs`}>
-                          {level.value}
-                        </Badge>
-                      ))}
-                    </div>
+                    {evaluationLevels.map((level: { value: string; color: string; textColor: string; description: string; }) => (
                   </div>
                   <div>
                     <Label htmlFor="student-select">Élève</Label>
@@ -1007,7 +1001,7 @@ function TeacherDashboardContent() {
                         <SelectValue placeholder="Sélectionnez un niveau" />
                       </SelectTrigger>
                       <SelectContent>
-                        {evaluationLevels.map((level) => (
+                        {evaluationLevels.map((level: { value: string; color: string; textColor: string; description: string; }) => (
                           <SelectItem key={level.value} value={level.value}>
                             <div className="flex items-center gap-2">
                               <div className={`w-3 h-3 rounded-full ${level.color}`}></div>

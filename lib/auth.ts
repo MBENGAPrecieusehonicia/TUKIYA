@@ -1,232 +1,113 @@
-"use client"
+import { SignJWT, jwtVerify } from "jose";
+import { cookies } from "next/headers";
+import { PrismaClient, Role } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
-import { cookies } from "next/headers"
-import { SignJWT } from "jose"
-import { demoUsers } from "./database"
-import { useState, useEffect } from "react"
+const prisma = new PrismaClient();
 
-const COOKIE_NAME = "tukiya-session"
-const alg = "HS256"
-
-// Safe dev fallback to avoid crashes if NEXTAUTH_SECRET is unset locally.
-function getSecret() {
-  const secret = process.env.NEXTAUTH_SECRET || "development-secret-change-me"
-  return new TextEncoder().encode(secret)
-}
-
-function safeJsonParse(jsonString: string | null): any {
-  if (!jsonString || jsonString.trim() === "") {
-    console.warn("[v0] JSON string is empty or null")
-    return null
-  }
-
-  try {
-    // Vérifier si le string commence par un caractère JSON valide
-    const trimmed = jsonString.trim()
-    if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && !trimmed.startsWith('"')) {
-      console.warn("[v0] JSON string doesn't start with valid JSON character:", trimmed.substring(0, 50))
-      return null
-    }
-
-    return JSON.parse(jsonString)
-  } catch (error) {
-    console.error("[v0] JSON.parse error:", error)
-    console.error("[v0] Problematic JSON string:", jsonString.substring(0, 100))
-    return null
-  }
-}
+// ====================================================================
+// SESSION PAYLOAD TYPE
+// ====================================================================
 
 export type SessionPayload = {
-  sub: string
-  role: "admin" | "director" | "teacher" | "student"
-  username: string
+  sub: string;
+  role: "admin" | "director" | "teacher" | "student";
+  username: string;
+};
+
+// ====================================================================
+// SERVER-SIDE AUTH FUNCTIONS (using JWT and cookies)
+// ====================================================================
+
+const secretKey = process.env.JWT_SECRET;
+if (!secretKey) {
+  throw new Error("JWT_SECRET is not set in the environment variables");
+}
+const key = new TextEncoder().encode(secretKey);
+
+export async function encrypt(payload: any) {
+  return await new SignJWT(payload)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(key);
+}
+
+export async function decrypt(input: string): Promise<any> {
+  try {
+    const { payload } = await jwtVerify(input, key, {
+      algorithms: ["HS256"],
+    });
+    return payload;
+  } catch (error) {
+    console.error("JWT Verification Error:", error);
+    return null;
+  }
+}
+
+export async function createSession(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  const role = user.role.toString().toLowerCase() as SessionPayload['role'];
+
+  const payload: SessionPayload = {
+    sub: user.id,
+    role: role,
+    username: user.firstName, // or username if you add it to the model
+  };
+
+  const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const session = await encrypt({ ...payload, expires });
+
+  const cookieStore = await cookies();
+  cookieStore.set("tukiya-session", session, {
+    expires,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    path: "/",
+  });
 }
 
 export async function getSession(): Promise<SessionPayload | null> {
-  // Pour le middleware, utiliser une approche différente
-  if (typeof window === "undefined" && typeof document === "undefined") {
-    // Contexte serveur/middleware - utiliser localStorage simulé
-    return null
-  }
-
-  // Contexte client - utiliser localStorage
-  if (typeof window !== "undefined") {
-    try {
-      const sessionData = localStorage.getItem("tukiya-session")
-      if (!sessionData) return null
-      return safeJsonParse(sessionData)
-    } catch {
-      return null
-    }
-  }
-
-  // Contexte serveur - utiliser cookies
-  try {
-    const cookieStore = await cookies()
-    const sessionCookie = cookieStore.get(COOKIE_NAME)?.value
-    if (!sessionCookie) return null
-    return safeJsonParse(sessionCookie)
-  } catch {
-    return null
-  }
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("tukiya-session")?.value;
+  if (!sessionCookie) return null;
+  return await decrypt(sessionCookie);
 }
 
-export function createClientSession(user: any) {
-  if (typeof window !== "undefined") {
-    const sessionData = {
-      sub: user.id,
-      role: user.role,
-      username: user.username,
-      user: user,
-    }
-    localStorage.setItem("tukiya-session", JSON.stringify(sessionData))
-    localStorage.setItem("currentUser", JSON.stringify(user))
+export async function authenticateUser(email: string, password: string) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (!user) {
+    return null;
   }
-}
 
-export async function createSession(payload: SessionPayload, maxAgeSeconds = 60 * 60 * 24 * 7) {
-  const token = await new SignJWT(payload)
-    .setProtectedHeader({ alg })
-    .setIssuedAt()
-    .setExpirationTime(`${maxAgeSeconds}s`)
-    .sign(getSecret())
+  const passwordsMatch = await bcrypt.compare(password, user.password);
 
-  const cookieStore = await cookies()
-  cookieStore.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: true,
-    maxAge: maxAgeSeconds,
-  })
-}
-
-export async function requireSession(roles?: SessionPayload["role"][]) {
-  const session = await getSession()
-  if (!session) {
-    return { ok: false as const, error: "Unauthorized", status: 401 }
+  if (passwordsMatch) {
+    return user;
   }
-  if (roles && !roles.includes(session.role)) {
-    return { ok: false as const, error: "Forbidden", status: 403 }
-  }
-  return { ok: true as const, session }
-}
 
-export function authenticateUser(identifier: string, password: string) {
-  return demoUsers.find(
-    (user) => (user.username === identifier || user.email === identifier) && user.password === password,
-  )
+  return null;
 }
 
 export async function recordLogin(userId: string) {
   try {
-    const users = demoUsers.map((user) =>
-      user.id === userId ? { ...user, lastLogin: new Date().toISOString() } : user,
-    )
-    if (typeof window !== "undefined") {
-      localStorage.setItem("tukiya_users", JSON.stringify(users))
-    }
-  } catch {
-    // ignore
+    await prisma.user.update({
+      where: { id: userId },
+      data: { updatedAt: new Date() }, // Assuming lastLogin should be updatedAt
+    });
+  } catch (error) {
+    console.error("Failed to record login:", error);
   }
 }
 
 export async function clearSession() {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem("currentUser")
-    localStorage.removeItem("currentAdmin")
-    localStorage.removeItem("currentDirector")
-    localStorage.removeItem("currentTeacher")
-    localStorage.removeItem("currentStudent")
-    localStorage.removeItem("tukiya-session")
-  }
-
-  try {
-    const cookieStore = await cookies()
-    cookieStore.set(COOKIE_NAME, "", {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      secure: true,
-      maxAge: 0,
-    })
-  } catch {
-    // ignore in client context
-  }
-}
-
-export class AuthService {
-  static authenticate(username: string, password: string) {
-    return demoUsers.find(
-      (user) => (user.username === username || user.email === username) && user.password === password,
-    )
-  }
-
-  static getRouteForRole(role: string): string {
-    switch (role) {
-      case "admin":
-        return "/admin-dashboard"
-      case "director":
-        return "/director-dashboard"
-      case "teacher":
-        return "/teacher-dashboard"
-      case "student":
-        return "/student-dashboard"
-      default:
-        return "/"
-    }
-  }
-
-  static isValidRole(role: string): boolean {
-    return ["admin", "director", "teacher", "student"].includes(role)
-  }
-
-  static getCurrentUser() {
-    if (typeof window !== "undefined") {
-      const userData = localStorage.getItem("currentUser")
-      return userData ? safeJsonParse(userData) : null
-    }
-    return null
-  }
-
-  static logout() {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("currentUser")
-      localStorage.removeItem("currentAdmin")
-      localStorage.removeItem("currentDirector")
-      localStorage.removeItem("currentTeacher")
-      localStorage.removeItem("currentStudent")
-      localStorage.removeItem("tukiya-session")
-    }
-  }
-}
-
-// Re-export demoUsers for compatibility
-export { demoUsers }
-
-export function useAuth() {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const checkAuth = () => {
-      try {
-        const userData = localStorage.getItem("currentUser")
-        if (userData) {
-          const parsedUser = safeJsonParse(userData)
-          if (parsedUser) {
-            setUser(parsedUser)
-          }
-        }
-      } catch (error) {
-        console.error("[v0] Error checking auth:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    checkAuth()
-  }, [])
-
-  return { user, loading, isAuthenticated: !!user }
+  const cookieStore = await cookies();
+  cookieStore.delete('tukiya-session');
 }

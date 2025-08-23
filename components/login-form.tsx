@@ -1,25 +1,21 @@
 "use client"
 
-import { useActionState } from "react"
-import { useFormStatus } from "react-dom"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect } from "react"
-import { signIn } from "@/lib/actions"
+import { useAuth } from "@/context/AuthContext"
 
-function SubmitButton() {
-  const { pending } = useFormStatus()
-
+function SubmitButton({ isSubmitting }: { isSubmitting: boolean }) {
   return (
     <Button
       type="submit"
-      disabled={pending}
+      disabled={isSubmitting}
       className="w-full bg-green-600 hover:bg-green-700 text-white py-6 text-lg font-medium rounded-lg h-[60px]"
     >
-      {pending ? (
+      {isSubmitting ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           Connexion...
@@ -33,13 +29,39 @@ function SubmitButton() {
 
 export default function LoginForm() {
   const router = useRouter()
-  const [state, formAction] = useActionState(signIn, null)
+  const { signIn, user } = useAuth()
+  const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
-    if (state?.success) {
+    if (user) {
       router.push("/dashboard")
     }
-  }, [state, router])
+  }, [user, router])
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+    setError(null)
+
+    const formData = new FormData(event.currentTarget)
+    const email = formData.get("email") as string
+    const password = formData.get("password") as string
+
+    if (!email || !password) {
+        setError("Veuillez remplir tous les champs.");
+        setIsSubmitting(false);
+        return;
+    }
+
+    const result = await signIn(email, password)
+
+    if (result?.error) {
+      setError(result.error)
+    }
+
+    setIsSubmitting(false)
+  }
 
   return (
     <div className="w-full max-w-md space-y-8">
@@ -50,9 +72,9 @@ export default function LoginForm() {
         <p className="text-sm text-yellow-400 font-medium">UNION - TRAVAIL - JUSTICE</p>
       </div>
 
-      <form action={formAction} className="space-y-6">
-        {state?.error && (
-          <div className="bg-red-500/10 border border-red-500/50 text-red-300 px-4 py-3 rounded">{state.error}</div>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {error && (
+          <div className="bg-red-500/10 border border-red-500/50 text-red-300 px-4 py-3 rounded-md">{error}</div>
         )}
 
         <div className="space-y-4">
@@ -83,7 +105,7 @@ export default function LoginForm() {
           </div>
         </div>
 
-        <SubmitButton />
+        <SubmitButton isSubmitting={isSubmitting} />
 
         <div className="text-center text-gray-300">
           Pas de compte ?{" "}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requireSession } from "@/lib/auth"
+import { getSession } from "@/lib/auth"
 
 const systemLogs: any[] = []
 
@@ -17,8 +17,16 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireSession(["admin", "director"])
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
+  const session = await getSession()
+
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  const allowedRoles = ["admin", "director"]
+  if (!allowedRoles.includes(session.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
 
   try {
     const { userId, action, tableName, recordId, oldValues, newValues } = (await req.json()) as any
