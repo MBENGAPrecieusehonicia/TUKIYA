@@ -32,11 +32,36 @@ export async function POST(req: Request) {
     };
 
     return NextResponse.json(responsePayload);
-  } catch (e: any) {
-    console.error("Login API Error:", e);
+  } catch (error: unknown) {
+    // Log the full error for debugging purposes on the server
+    console.error("[API_LOGIN_ERROR]", error);
+
+    let errorMessage = "An unexpected error occurred during login.";
+    let statusCode = 500;
+
+    // Handle specific known errors to provide better feedback
+    if (error instanceof Error) {
+      if (error.message.includes("JWT_SECRET")) {
+        errorMessage = "Authentication configuration error. Please contact support.";
+        // Log a more specific message for the administrator
+        console.error("Missing or invalid JWT_SECRET environment variable.");
+      } else if (error.message.includes("database connection")) {
+        errorMessage = "Service temporarily unavailable. Please try again later.";
+        statusCode = 503; // Service Unavailable
+      }
+      // In a non-development environment, you might not want to expose other generic error messages
+      else if (process.env.NODE_ENV !== 'production') {
+        errorMessage = error.message;
+      }
+    }
+
+    // Return a structured error response
     return NextResponse.json(
-      { error: e.message ?? "An unexpected error occurred." },
-      { status: 500 }
+      { 
+        error: errorMessage,
+        details: error instanceof Error && process.env.NODE_ENV === 'development' ? error.toString() : undefined
+      },
+      { status: statusCode }
     );
   }
 }

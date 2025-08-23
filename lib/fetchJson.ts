@@ -1,4 +1,4 @@
-export default async function fetchJson<T = any>(url: string, options?: RequestInit): Promise<T | null> {
+export default async function fetchJson<T = any>(url: string, options?: RequestInit): Promise<T> { // Changed return type to Promise<T>
   console.log(`[v0] 🚀 Requête vers: ${url}`)
 
   const res = await fetch(url, {
@@ -12,10 +12,10 @@ export default async function fetchJson<T = any>(url: string, options?: RequestI
   console.log(`[v0] 📡 Status: ${res.status} ${res.statusText}`)
   console.log(`[v0] 📋 Content-Type: ${res.headers.get("content-type")}`)
 
-  // Si la réponse est vide (204 No Content par ex.)
+  // Si la réponse est vide (204 No Content par ex.), on peut retourner un objet vide ou gérer autrement
   if (res.status === 204) {
-    console.log(`[v0] ✅ Réponse vide (204) - retour null`)
-    return null
+    console.log(`[v0] ✅ Réponse vide (204) - retour d'un objet vide`)
+    return {} as T; // Retourner un objet vide du type attendu
   }
 
   const text = await res.text()
@@ -23,6 +23,20 @@ export default async function fetchJson<T = any>(url: string, options?: RequestI
     `[v0] 📄 Réponse brute (${text.length} chars):`,
     text.substring(0, 200) + (text.length > 200 ? "..." : ""),
   )
+
+  // Si la réponse n'est pas OK, on lève une erreur avec le contenu de la réponse
+  if (!res.ok) {
+    console.error(`[v0] ❌ Réponse non-OK (${res.status}) pour ${url}`)
+    // Essayer de parser le JSON même pour les erreurs, car l'API peut renvoyer des détails
+    try {
+      const errorJson = JSON.parse(text);
+      // Lancer une erreur qui inclut les détails de l'API
+      throw new Error(errorJson.error || `HTTP error! status: ${res.status}`);
+    } catch (e) {
+      // Si le corps de l'erreur n'est pas du JSON, lancer une erreur avec le texte brut
+      throw new Error(`HTTP error! status: ${res.status}, body: ${text.substring(0, 100)}...`);
+    }
+  }
 
   try {
     const parsed = JSON.parse(text) as T
@@ -39,5 +53,3 @@ export default async function fetchJson<T = any>(url: string, options?: RequestI
     )
   }
 }
-
-

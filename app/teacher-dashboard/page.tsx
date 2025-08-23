@@ -445,11 +445,11 @@ const teacherDataSets = {
 }
 
 const evaluationLevels = [
-  { value: "Très Bien", color: "bg-green-500", textColor: "text-green-800" },
-  { value: "Bien", color: "bg-blue-500", textColor: "text-blue-800" },
-  { value: "Assez Bien", color: "bg-yellow-500", textColor: "text-yellow-800" },
-  { value: "Passable", color: "bg-orange-500", textColor: "text-orange-800" },
-  { value: "Insuffisant", color: "bg-red-500", textColor: "text-red-800" },
+  { value: "Très Bien", color: "bg-green-500", textColor: "text-green-800", description: "Excellente maîtrise des compétences" },
+  { value: "Bien", color: "bg-blue-500", textColor: "text-blue-800", description: "Bonne maîtrise des compétences" },
+  { value: "Assez Bien", color: "bg-yellow-500", textColor: "text-yellow-800", description: "Maîtrise satisfaisante des compétences" },
+  { value: "Passable", color: "bg-orange-500", textColor: "text-orange-800", description: "Maîtrise fragile des compétences" },
+  { value: "Insuffisant", color: "bg-red-500", textColor: "text-red-800", description: "Compétences non maîtrisées" },
 ]
 
 export default function TeacherDashboard() {
@@ -962,7 +962,13 @@ function TeacherDashboardContent() {
                 <CardContent className="space-y-4">
                   <div className="p-3 bg-blue-50 rounded-lg">
                     <p className="text-sm font-medium text-blue-800 mb-2">Paliers d'évaluation :</p>
-                    {evaluationLevels.map((level: { value: string; color: string; textColor: string; description: string; }) => (
+                    <div className="flex flex-wrap gap-2">
+                      {evaluationLevels.map((level) => (
+                        <Badge key={level.value} className={`${level.color} ${level.textColor}`}>
+                          {level.value}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
                   <div>
                     <Label htmlFor="student-select">Élève</Label>
@@ -1001,7 +1007,7 @@ function TeacherDashboardContent() {
                         <SelectValue placeholder="Sélectionnez un niveau" />
                       </SelectTrigger>
                       <SelectContent>
-                        {evaluationLevels.map((level: { value: string; color: string; textColor: string; description: string; }) => (
+                        {evaluationLevels.map((level) => (
                           <SelectItem key={level.value} value={level.value}>
                             <div className="flex items-center gap-2">
                               <div className={`w-3 h-3 rounded-full ${level.color}`}></div>

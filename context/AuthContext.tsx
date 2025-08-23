@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
 
       if (response.error) {
-        return { success: false, error: response.message || "Erreur de connexion" }
+        return { success: false, error: response.error || "Erreur de connexion" }
       }
       
       const loggedInUser = response;
@@ -90,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (response.error) {
-        return { success: false, error: response.message || "Erreur d'inscription" };
+        return { success: false, error: response.error || "Erreur d'inscription" };
       }
 
       return { success: true, message: response.message };
